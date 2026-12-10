@@ -1,5 +1,6 @@
 #pragma once
 
+#include <iostream>
 #include <thread>
 #include "CircularBuffer.h"
 #include "WavReader.h"
@@ -31,6 +32,7 @@ private:
         bool done = false;
         while (!done) {
             AudioChunk chunk = reader_.readChunk(chunkSize_);
+            chunk.readTime = std::chrono::steady_clock::now(); // for metrics
             done = chunk.is_last;
             readQueue_.push(std::move(chunk));
         }
@@ -39,10 +41,23 @@ private:
     
     void writeLoop() {
         AudioChunk chunk;
+        double totalLatencyMs = 0.0;
+        size_t count = 0;
+
         while (writeQueue_.pop(chunk)) {
+            auto now = std::chrono::steady_clock::now();
+            double latencyMs = std::chrono::duration<double, std::milli>(now - chunk.readTime).count();
+            totalLatencyMs += latencyMs;
+            count++;
+
             writer_.writeChunk(chunk);
         }
-    } 
+
+        if (count > 0) {
+            std::cerr << "Average end-to-end latency: " << (totalLatencyMs / count) << " ms\n";
+            std::cerr << "Chunks processed: " << count << "\n";
+        }
+    }
 
     void filterLoop() {
         AudioChunk chunk;

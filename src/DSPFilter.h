@@ -20,7 +20,7 @@ public:
         AudioChunk output;
         output.samples.resize(input.samples.size());
         output.is_last = input.is_last;
-
+        output.readTime = input.readTime; // propogate read time so that metadata is not dropped
         for (size_t i = 0; i < input.samples.size(); ++i) {
             // for each input, shift history and insert new sample
             // TODO: maybe replace this with a more efficient history filler - circular buffer?
